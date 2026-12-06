@@ -3,24 +3,37 @@ import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
 import OpenAI from 'openai';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 dotenv.config();
 
 const app = express();
-const PORT = 3001;
+const PORT = process.env.PORT || 3001;
 
-app.use(cors({ origin: 'http://localhost:5173' }));
+app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
+// OpenAI is optional so the backend can run in demo mode.
+const client = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 
+// Backend health check
 app.get('/api/health', (req, res) => {
-  res.json({ status: 'AI Study Builder backend is running' });
+  res.json({
+    status: 'AI Study Builder backend is running'
+  });
 });
 
+// Generate exam questions
 app.post('/api/questions', async (req, res) => {
+  if (!client) {
+    return res.status(503).json({
+      error: 'AI features are unavailable in demo mode.'
+    });
+  }
+
   try {
     const { material, markType, count } = req.body;
 
@@ -61,12 +74,21 @@ app.post('/api/questions', async (req, res) => {
     res.json({ questions: response.output_text });
   } catch (error) {
     console.error('Question generator error:', error.message);
+
     res.status(500).json({
       error: 'Could not generate questions. Check your API settings.'
     });
   }
 });
+
+// AI Tutor
 app.post('/api/tutor', async (req, res) => {
+  if (!client) {
+    return res.status(503).json({
+      error: 'AI features are unavailable in demo mode.'
+    });
+  }
+
   try {
     const messages = req.body.messages;
 
@@ -111,21 +133,23 @@ app.post('/api/tutor', async (req, res) => {
     });
 
     res.json({ answer: response.output_text });
-} catch (error) {
-  console.error('Tutor API error:', {
-    message: error.message,
-    status: error.status,
-    code: error.code,
-    type: error.type
-  });
+  } catch (error) {
+    console.error('Tutor API error:', error.message);
 
-  res.status(500).json({
-    error: error.message || 'Unknown AI API error'
-  });
-}
+    res.status(500).json({
+      error: 'Could not get a tutor response. Check your API settings.'
+    });
+  }
 });
 
+// Generate MCQ quiz
 app.post('/api/quiz', async (req, res) => {
+  if (!client) {
+    return res.status(503).json({
+      error: 'AI features are unavailable in demo mode.'
+    });
+  }
+
   try {
     const { material, count } = req.body;
 
@@ -188,11 +212,25 @@ app.post('/api/quiz', async (req, res) => {
     res.json({ questions: result.questions });
   } catch (error) {
     console.error('Quiz API error:', error.message);
+
     res.status(500).json({
       error: 'Could not create the quiz. Check the backend terminal.'
     });
   }
 });
+
+// Serve the React frontend
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+app.use(express.static(path.join(__dirname, 'dist')));
+
+// Handle React routes
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+});
+
+// Start backend
 app.listen(PORT, () => {
-  console.log(`AI backend running at http://localhost:${PORT}`);
+  console.log(`AI Study Builder running on port ${PORT}`);
 });

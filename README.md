@@ -67,6 +67,7 @@ To provide students with a convenient platform that brings study-material organi
 - Cloud-based data synchronization.
 - Advanced learning analytics.
 
+https://ai-study-builder.onrender.com
 ## 👩‍💻 Developer
 
 **Peyyala Parinitha**  
